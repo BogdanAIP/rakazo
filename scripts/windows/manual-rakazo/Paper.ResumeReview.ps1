@@ -15,6 +15,15 @@ if ($raw.mode -ne "PAPER_ONLY" -or $raw.state -notin @("stopping","offline","res
   throw "PAPER lifecycle marker requires manual review"
 }
 if ($raw.state -eq "resumed_review_pending") {
+  # A half-recorded resume cannot silently extend the displayed offline duration.
+  if ($raw.PSObject.Properties.Name -notcontains "resumedAtUtc") {
+    throw "PAPER resumed lifecycle timestamp missing; manual evidence review required"
+  }
+  try {
+    $ended=[DateTimeOffset]::Parse([string]$raw.resumedAtUtc)
+    $started=[DateTimeOffset]::Parse([string]$raw.stoppedAtUtc)
+  } catch { throw "PAPER resumed lifecycle timestamp invalid" }
+  if ($ended -lt $started) { throw "PAPER resumed lifecycle precedes shutdown" }
   [pscustomobject]@{state="resumed_review_pending";changed=$false;reviewRequired=$true}|ConvertTo-Json -Compress
   return
 }
@@ -56,7 +65,7 @@ $raw | Add-Member -NotePropertyName historicalStopReviewRequired -NotePropertyVa
 $temp=$marker+'.resuming-'+[guid]::NewGuid().ToString('N')
 try {
  [IO.File]::WriteAllText($temp,($raw|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
- [IO.File]::Replace($temp,$marker,($marker+'.before-resume.bak'),$true)
+ [IO.File]::Replace($temp,$marker,$null,$true)
 } finally {
  if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Force}
 }

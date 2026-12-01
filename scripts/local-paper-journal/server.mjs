@@ -242,7 +242,8 @@ export function createJournalGateway(config, fetchImpl = fetch, now = Date.now) 
           data?.mode !== "PAPER_ONLY" ||
           !Number.isFinite(start) ||
           (resumed !== null && (!Number.isFinite(resumed) || resumed < start)) ||
-          !["stopping", "offline", "resumed_review_pending"].includes(data.state)
+          !["stopping", "offline", "resumed_review_pending"].includes(data.state) ||
+          (data.state === "resumed_review_pending" && resumed === null)
         )
           return reply(503, "Offline status unavailable");
         const result = {

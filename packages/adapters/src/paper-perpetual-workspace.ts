@@ -194,6 +194,16 @@ async function renewContinuousPaperIfDue(
 
 /** Only transport failures are retryable; invalid risk, stale observations,
  * native engine faults, and malformed public venue data remain fail-closed. */
+/** Database transaction failures must not masquerade as public market outages.
+ * Classification changes reporting and fail-closed pause reason only. */
+export function classifyPerpetualWakeFailure(stage: string, error: unknown): string {
+  if (
+    error instanceof Error &&
+    (error.name.startsWith("PrismaClient") || /Transaction API error:/i.test(error.message))
+  )
+    return "database_unavailable";
+  return stage;
+}
 export function isTransientPaperMarketNetworkError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
@@ -589,12 +599,13 @@ export async function handlePerpetualPaperWake(
     failure = "queue_unavailable";
     await enqueueNext(deps, owner, key.ledgerId, key.revision);
   } catch (error) {
-    getLogger().error("paper perpetual wake failed", error, { "paper.failure": failure });
+    const classifiedFailure = classifyPerpetualWakeFailure(failure, error);
+    getLogger().error("paper perpetual wake failed", error, { "paper.failure": classifiedFailure });
     // A one-off public GET failure must not pause all owner-approved PAPER
     // entries. Only retries with unchanged revision and no live native orders;
     // persistent or nontransport faults continue through fail-closed pause.
     if (
-      failure === "market_data_unavailable" &&
+      classifiedFailure === "market_data_unavailable" &&
       isTransientPaperMarketNetworkError(error) &&
       (await retryTransientPerpetualMarketWake(deps.prisma, owner, key).catch(() => false))
     ) {
@@ -605,7 +616,7 @@ export async function handlePerpetualPaperWake(
       await cancelPerpetualEngineOrders(deps.prisma, owner, key.ledgerId, deps.engine).catch(
         () => undefined,
       );
-    await failPerpetualWake(deps.prisma, owner, key.ledgerId, key.revision, failure);
+    await failPerpetualWake(deps.prisma, owner, key.ledgerId, key.revision, classifiedFailure);
     await enqueueNext(deps, owner, key.ledgerId, key.revision);
   }
 }

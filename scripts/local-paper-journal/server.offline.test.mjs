@@ -106,6 +106,21 @@ test("recorded offline interval requires both funding and stop review, no synthe
     assert.equal(r.headers.get("cache-control"), "no-store");
   });
 });
+test("resumed marker without timestamp fails closed instead of growing the offline duration", async () => {
+  await fixture(async ({ root, gateway, req }) => {
+    await writeFile(
+      path.join(root, "paper-offline-lifecycle.json"),
+      JSON.stringify({
+        version: 1,
+        mode: "PAPER_ONLY",
+        state: "resumed_review_pending",
+        stoppedAtUtc: "2026-10-19T17:06:57.632Z",
+      }),
+    );
+    const response = await gateway(req());
+    assert.equal(response.status, 503);
+  });
+});
 test("corrupt or untrusted marker fails closed", async () => {
   await fixture(async ({ root, gateway, req }) => {
     const marker = path.join(root, "paper-offline-lifecycle.json");
