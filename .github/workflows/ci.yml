@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, fix/paper-native-auto-integration-2026-11-13]
   pull_request:
 
 permissions:
