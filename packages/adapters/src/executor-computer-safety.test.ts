@@ -7,6 +7,14 @@ import {
 } from "./executor.js";
 
 describe("computer lifecycle command guard", () => {
+  it("explains file-edit recovery without weakening the command guard", () => {
+    const message = desktopProtectionGuardMessage();
+    expect(message).toContain("not evidence of a filesystem permission error");
+    expect(message).toContain("dedicated file tools");
+    expect(message).toContain("interpreter heredocs");
+    expect(message).toContain("Do not retry commands that stop or restart");
+    expect(isProtectedComputerLifecycleCommand("pkill chromium")).toBe(true);
+  });
   it("rejects commands that can destroy a graphical bot's desktop", () => {
     for (const command of [
       "pkill chromium",
@@ -113,7 +121,7 @@ describe("computer lifecycle command guard", () => {
     expect(protectedComputerLifecycleRefusal("eval 'ls'")).toBe("eval");
     expect(protectedComputerLifecycleRefusal('bash <<< "pkill chromium"')).toBe("herestring");
     expect(desktopProtectionGuardMessage("unresolved variable $f")).toBe(
-      "This command was not run: desktop-protection guard: unresolved variable $f. Shell access is still available. Do not stop or restart browser or desktop processes.",
+      "This command was not run: desktop-protection guard: unresolved variable $f. This refusal is not evidence of a filesystem permission error. Shell access is still available. For ordinary file edits, use the dedicated file tools; for normal repository work, use direct commands with explicit paths rather than interpreter heredocs. Do not retry commands that stop or restart browser or desktop processes.",
     );
   });
 
