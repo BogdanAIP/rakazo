@@ -489,64 +489,99 @@ test("owner reviews futures Start, sees a worker fill, pauses and closes virtual
         { timeout: 20_000 },
       )
       .toBe("external");
-    const chatgptPaperSession = await readOwnedPerpetualWorkspace(
-      db.prisma,
-      { spaceId: ledger.spaceId, userId: ledger.ownerUserId },
-      ledgerId,
-    );
-    expect(chatgptPaperSession?.status).toBe("verified");
-    const chatgptRResponse = await page.request.post("/rpc/trading/perpetualWorkspaceCommand", {
-      headers: { "x-rakazo-space-id": ledger.spaceId },
-      data: {
-        json: {
-          action: "submit_external_proposal",
-          ledgerId,
-          commandId: randomUUID(),
-          expectedRevision: chatgptPaperSession!.revision,
-          decision: {
-            kind: "proposal",
-            instrument: "BTC-USDT-SWAP",
-            side: "long",
-            leverage: 2,
-            quantityBase: "1",
-            orderType: "market",
-            limitPriceQuote: null,
-            stopPriceQuote: "97",
-            takeProfitPriceQuote: "110",
-            plannedRecoveryNotionalQuote: "50",
-            recoverySteps: [
-              { stepId: "first-retest", triggerPriceQuote: "97.8", allocationPercent: 50 },
-              { stepId: "second-retest", triggerPriceQuote: "97.4", allocationPercent: 50 },
-            ],
-            rationale: "ChatGPT/R approved research proposal for virtual PAPER only",
-            comparison: {
-              asOf: new Date().toISOString(),
-              validUntil: new Date(Date.now() + 600000).toISOString(),
-              method: "Сравнение закрытых H1 свечей",
-              profileRationale: "Размер ограничен риском выбранного профиля.",
-              candidates: [
-                {
-                  instrument: "BTC-USDT-SWAP",
-                  verdict: "selected",
-                  reason: "Подтверждённый сигнал и допустимый защитный план",
-                  facts: [{ name: "Цена fixture", value: "100" }],
-                },
-                {
-                  instrument: "SOL-USDT-SWAP",
-                  verdict: "rejected",
-                  reason: "Нет отдельного подтверждения",
-                  facts: [],
-                },
+    const native = Boolean(process.env.PAPER_NAUTILUS_PYTHON);
+    const owner = { spaceId: ledger.spaceId, userId: ledger.ownerUserId };
+    const readSession = () => readOwnedPerpetualWorkspace(db.prisma, owner, ledgerId);
+    const originalProposal = {
+      leverage: 2,
+      quantityBase: "1",
+      stopPriceQuote: "97",
+      plannedRecoveryNotionalQuote: "50",
+      rationale: "Synthetic PAPER fixture: 2x first entry",
+    };
+    const nativeProposal = {
+      leverage: 5,
+      quantityBase: "1.50",
+      stopPriceQuote: "97.2",
+      plannedRecoveryNotionalQuote: "5",
+      rationale: "Synthetic PAPER fixture: fixed 5x native first entry",
+    };
+    const submitProposal = async (proposal: typeof originalProposal) => {
+      const current = await readSession();
+      if (current?.status !== "verified") throw new Error("Expected a verified PAPER session");
+      const response = await page.request.post("/rpc/trading/perpetualWorkspaceCommand", {
+        headers: { "x-rakazo-space-id": ledger.spaceId },
+        data: {
+          json: {
+            action: "submit_external_proposal",
+            ledgerId,
+            commandId: randomUUID(),
+            expectedRevision: current.revision,
+            decision: {
+              ...proposal,
+              kind: "proposal",
+              instrument: "BTC-USDT-SWAP",
+              side: "long",
+              orderType: "market",
+              limitPriceQuote: null,
+              takeProfitPriceQuote: "110",
+              recoverySteps: [
+                { stepId: "first-retest", triggerPriceQuote: "97.8", allocationPercent: 50 },
+                { stepId: "second-retest", triggerPriceQuote: "97.4", allocationPercent: 50 },
               ],
+              comparison: {
+                asOf: new Date().toISOString(),
+                validUntil: new Date(Date.now() + 600000).toISOString(),
+                method: "Сравнение закрытых H1 свечей",
+                profileRationale: "Размер ограничен риском выбранного профиля.",
+                candidates: [
+                  {
+                    instrument: "BTC-USDT-SWAP",
+                    verdict: "selected",
+                    reason: "Синтетический кандидат и защитный план",
+                    facts: [{ name: "Цена fixture", value: "100" }],
+                  },
+                  {
+                    instrument: "SOL-USDT-SWAP",
+                    verdict: "rejected",
+                    reason: "Нет отдельного подтверждения",
+                    facts: [],
+                  },
+                ],
+              },
             },
           },
         },
-      },
-    });
-    expect(chatgptRResponse.ok(), await chatgptRResponse.text()).toBe(true);
-    await expect(
-      page.getByLabel("Открытые фьючерсные позиции").getByText("Long", { exact: true }),
-    ).toBeVisible();
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+    };
+    const openPositions = page.getByLabel("Открытые фьючерсные позиции");
+    if (native) {
+      // A successful submission is not an execution. Verify the fixed first-entry
+      // rule refuses the 2x proposal even when the owner allows up to 3x.
+      await submitProposal(originalProposal);
+      await expect
+        .poll(async () => (await readSession())?.lastDecision?.outcome, { timeout: 20_000 })
+        .toBe("denied_leverage_exceeded");
+      await expect(page.getByLabel("Последнее решение ИИ")).toContainText(
+        "Предложение отклонено проверкой риска",
+      );
+      await expect(openPositions.getByText("Открытых позиций нет.", { exact: true })).toBeVisible();
+      await expect(openPositions.getByRole("article")).toHaveCount(0);
+
+      // Exercise the same owner UI on this disposable account, then use a
+      // separate synthetic proposal that satisfies the native risk contract.
+      await page.getByRole("button", { name: "Проверить плечо", exact: true }).click();
+      await page.getByLabel("Плечо", { exact: true }).fill("5");
+      await page.getByRole("button", { name: "Сохранить плечо" }).click();
+      await expect(page.getByText("Плечо новых входов: до 5×", { exact: true })).toBeVisible();
+      await expect
+        .poll(async () => (await readSession())?.maxLeverage, { timeout: 20_000 })
+        .toBe(5);
+    }
+    const acceptedProposal = native ? nativeProposal : originalProposal;
+    await submitProposal(acceptedProposal);
+    await expect(openPositions.getByText("Long", { exact: true })).toBeVisible();
     if (process.env.PAPER_NAUTILUS_PYTHON) {
       await expect(page.getByRole("cell", { name: "Открытие", exact: true })).toBeVisible();
       await expect(page.getByText("Ликвидация · оценка", { exact: true })).toBeVisible();
@@ -554,7 +589,7 @@ test("owner reviews futures Start, sees a worker fill, pauses and closes virtual
         page.getByRole("img", { name: "Кривая капитала по проверенному журналу" }),
       ).toBeVisible();
       const card = page.getByRole("article", { name: "BTC-USDT-SWAP · план позиции" });
-      await expect(card.getByText("Стоп", { exact: true }).locator("..")).toContainText("97,00");
+      await expect(card.getByText("Стоп", { exact: true }).locator("..")).toContainText("97,20");
       await expect(card.getByText("Тейк-профит", { exact: true }).locator("..")).toContainText(
         "110,00",
       );
@@ -614,12 +649,17 @@ test("owner reviews futures Start, sees a worker fill, pauses and closes virtual
     const researchHistory = page.getByLabel("Последние решения", { exact: true });
     await researchHistory.locator("summary").first().focus();
     await page.keyboard.press("Enter");
-    await expect(researchHistory.getByRole("listitem")).toHaveCount(1);
-    await researchHistory.getByRole("listitem").first().locator("summary").first().click();
-    await researchHistory.getByText("Сравнение кандидатов", { exact: true }).click();
+    const decisions = researchHistory.getByRole("listitem");
+    await expect(decisions).toHaveCount(native ? 2 : 1);
+    const latestDecision = decisions.first();
+    await latestDecision.locator("summary").first().click();
     await expect(
-      researchHistory.getByRole("table", { name: "Сравнение кандидатов" }),
-    ).toContainText("Нет отдельного подтверждения");
+      latestDecision.getByText(acceptedProposal.rationale, { exact: true }),
+    ).toBeVisible();
+    await latestDecision.getByText("Сравнение кандидатов", { exact: true }).click();
+    await expect(latestDecision.getByRole("table", { name: "Сравнение кандидатов" })).toContainText(
+      "Нет отдельного подтверждения",
+    );
     await captureScreenshot(page, testInfo, "futures-research-history");
 
     await captureScreenshot(page, testInfo, "futures-worker-filled-journal");

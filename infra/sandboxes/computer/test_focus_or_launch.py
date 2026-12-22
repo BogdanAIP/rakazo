@@ -1,8 +1,10 @@
 """Offline regressions for the focus-or-launch wrapper and its control argv."""
+from contextlib import contextmanager
 import importlib.machinery
 import importlib.util
 import os
 from pathlib import Path
+import select
 import stat
 import subprocess
 import sys
@@ -263,30 +265,36 @@ class ControlArgvTest(unittest.TestCase):
             self.assertTrue(marker.exists())
 
 
+@contextmanager
+def running_process_with_profile(*flags):
+    # /proc can expose no argv while a just-started process is still in exec.
+    # Wait for the new interpreter and keep it alive until the assertion finishes.
+    with subprocess.Popen(
+        [sys.executable, "-u", "-c", "import sys; sys.stdout.write('ready\\n'); sys.stdin.read(1)", *flags],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as child:
+        try:
+            readable, _, _ = select.select([child.stdout], [], [], 10)
+            if not readable or child.stdout.readline() != "ready\n":
+                raise RuntimeError("profile test process failed to signal readiness")
+            yield child
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
 class ScriptTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux /proc process arguments")
     def test_window_profile_reads_the_user_data_dir_flag(self):
-        # The flag has to stay on this process. A shell would exec the sleep away.
-        equals = subprocess.Popen(
-            ["python3", "-c", "import time; time.sleep(30)", "--user-data-dir=/profiles/mine"]
-        )
-        separate = subprocess.Popen(
-            [
-                "python3",
-                "-c",
-                "import time; time.sleep(30)",
-                "--user-data-dir",
-                "/profiles/other",
-            ]
-        )
-        try:
+        with (
+            running_process_with_profile("--user-data-dir=/profiles/mine") as equals,
+            running_process_with_profile("--user-data-dir", "/profiles/other") as separate,
+        ):
             self.assertEqual(helper.window_profile(str(equals.pid)), "/profiles/mine")
             self.assertEqual(helper.window_profile(str(separate.pid)), "/profiles/other")
             self.assertIsNone(helper.window_profile("99999999"))
-        finally:
-            for proc in (equals, separate):
-                proc.kill()
-                proc.wait()
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux /proc process arguments")
     def test_script_raises_the_requested_browser_profile_only(self):
@@ -295,13 +303,10 @@ class ScriptTest(unittest.TestCase):
             bin_dir.mkdir()
             windows = Path(tmp) / "windows"
             args_log = Path(tmp) / "args"
-            other = subprocess.Popen(
-                ["python3", "-c", "import time; time.sleep(30)", "--user-data-dir=/profiles/other"]
-            )
-            mine = subprocess.Popen(
-                ["python3", "-c", "import time; time.sleep(30)", "--user-data-dir=/profiles/mine"]
-            )
-            try:
+            with (
+                running_process_with_profile("--user-data-dir=/profiles/other") as other,
+                running_process_with_profile("--user-data-dir=/profiles/mine") as mine,
+            ):
                 windows.write_text(
                     f"0x111 0 {other.pid} chromium.Chromium host Other\n"
                     f"0x222 0 {mine.pid} chromium.Chromium host Mine\n"
@@ -347,10 +352,6 @@ class ScriptTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(args_log.read_text().strip(), "browser")
-            finally:
-                for proc in (other, mine):
-                    proc.kill()
-                    proc.wait()
 
 
 if __name__ == "__main__":
