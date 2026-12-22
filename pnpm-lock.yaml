@@ -9,6 +9,8 @@ overrides:
   react-dom: 19.2.3
   proxy-addr@<2.0.8: 2.0.8
   e2b>undici8: npm:undici@8.10.2
+  playwright: 1.64.0-alpha-2026-10-05
+  playwright-core: 1.64.0-alpha-2026-10-05
 
 patchedDependencies:
   app-builder-lib@26.15.3:
@@ -94,8 +96,8 @@ importers:
         version: 6.8.9
     devDependencies:
       '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
+        specifier: 1.64.0-alpha-2026-10-05
+        version: 1.64.0-alpha-2026-10-05
       '@rakazo/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
@@ -330,8 +332,8 @@ importers:
         specifier: 6.6.0
         version: 6.6.0(@babel/core@7.29.7)(@lingui/babel-plugin-lingui-macro@6.6.0(@babel/core@7.29.7)(@babel/types@7.29.8))(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.7)(@babel/plugin-transform-runtime@7.29.7(@babel/core@7.29.7))(@babel/runtime@7.29.7)(rolldown@1.2.8)(vite@8.3.0(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0)))(esbuild@0.28.2)(rolldown@1.2.8)(vite@8.3.0(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0))
       '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
+        specifier: 1.64.0-alpha-2026-10-05
+        version: 1.64.0-alpha-2026-10-05
       '@rolldown/plugin-babel':
         specifier: 0.2.4
         version: 0.2.4(@babel/core@7.29.7)(@babel/plugin-transform-runtime@7.29.7(@babel/core@7.29.7))(@babel/runtime@7.29.7)(rolldown@1.2.8)(vite@8.3.0(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0))
@@ -368,6 +370,9 @@ importers:
 
   apps/windows-host:
     dependencies:
+      '@playwright/cli':
+        specifier: 0.1.22
+        version: 0.1.22
       '@rakazo/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
@@ -453,8 +458,8 @@ importers:
         specifier: 0.9.10
         version: 0.9.10(prettier@3.9.6)(typescript@6.0.3)
       '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
+        specifier: 1.64.0-alpha-2026-10-05
+        version: 1.64.0-alpha-2026-10-05
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@8.3.0(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0))
@@ -906,8 +911,8 @@ importers:
         version: 7.0.0
     devDependencies:
       '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
+        specifier: 1.64.0-alpha-2026-10-05
+        version: 1.64.0-alpha-2026-10-05
       '@types/pngjs':
         specifier: 6.0.5
         version: 6.0.5
@@ -3258,8 +3263,13 @@ packages:
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
 
-  '@playwright/test@1.63.0':
-    resolution: {integrity: sha512-oxMK4vllB9RK5NQ2l1pq1IfOf2AvnEuj/vYGDj0H2nMtmtZpKtCwt/l00GEO6xjGfpBNAvjovvYdCm50dRQkpQ==}
+  '@playwright/cli@0.1.22':
+    resolution: {integrity: sha512-6WMkQNM4VEzqMkdr/l60X9Cr7i+tI/arK87IWz2K7pB6j8I2ZJ8KN+1JfhJDLnK+SXnab6Op8xGt4adcGLsyfA==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+  '@playwright/test@1.64.0-alpha-2026-10-05':
+    resolution: {integrity: sha512-KpYfwYEZHdV9Cd2ts/ZzB0hyBPWtiHqwq5wDVB3jwSfxCu/FP1zxVrnkXfp9Tgh9owG6YdUwREc0n2ikGaGhEA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8207,13 +8217,13 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
-  playwright-core@1.63.0:
-    resolution: {integrity: sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg==}
+  playwright-core@1.64.0-alpha-2026-10-05:
+    resolution: {integrity: sha512-pZQ/Z4+3xZ0jUfo8LfF0KJ+1fDN9AVp8EPgyBmEKoWpN2CnjcCzJJEAJgfRNEr4xABrzUjz5nABCMqpyr4Pf1Q==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.63.0:
-    resolution: {integrity: sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg==}
+  playwright@1.64.0-alpha-2026-10-05:
+    resolution: {integrity: sha512-+UI6mn0gLx5JjdG4ySuW1UzdThk0CiEXdHL/PqpgtApmR6mrsEtoOqpi80rtcfLB8mDeUDHrZoZjALHlMxgVjw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -13171,9 +13181,14 @@ snapshots:
   '@pkgjs/parseargs@0.11.0':
     optional: true
 
-  '@playwright/test@1.63.0':
+  '@playwright/cli@0.1.22':
     dependencies:
-      playwright: 1.63.0
+      playwright: 1.64.0-alpha-2026-10-05
+      playwright-core: 1.64.0-alpha-2026-10-05
+
+  '@playwright/test@1.64.0-alpha-2026-10-05':
+    dependencies:
+      playwright: 1.64.0-alpha-2026-10-05
 
   '@posthog/browser-common@0.8.2':
     dependencies:
@@ -19241,11 +19256,11 @@ snapshots:
 
   platform@1.3.6: {}
 
-  playwright-core@1.63.0: {}
+  playwright-core@1.64.0-alpha-2026-10-05: {}
 
-  playwright@1.63.0:
+  playwright@1.64.0-alpha-2026-10-05:
     dependencies:
-      playwright-core: 1.63.0
+      playwright-core: 1.64.0-alpha-2026-10-05
 
   plist@3.1.0:
     dependencies:
