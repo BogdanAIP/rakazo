@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  continuousPaperRenewalDue,
   classifyPerpetualWakeFailure,
+  continuousPaperRenewalDue,
   isTransientPaperMarketNetworkError,
 } from "./paper-perpetual-workspace.js";
 
@@ -79,9 +79,20 @@ describe("PAPER wake diagnostic failure classification", () => {
     const timeout = Object.assign(new Error("Transaction API error: expired transaction"), {
       name: "PrismaClientKnownRequestError",
     });
-    expect(classifyPerpetualWakeFailure("market_data_unavailable", timeout)).toBe("database_unavailable");
-    expect(classifyPerpetualWakeFailure("protection_unavailable", timeout)).toBe("database_unavailable");
-    expect(classifyPerpetualWakeFailure("market_data_unavailable", new TypeError("fetch failed"))).toBe("market_data_unavailable");
-    expect(classifyPerpetualWakeFailure("protection_unavailable", new Error("Final funding settlement unavailable"))).toBe("protection_unavailable");
+    expect(classifyPerpetualWakeFailure("market_data_unavailable", timeout)).toBe(
+      "database_unavailable",
+    );
+    expect(classifyPerpetualWakeFailure("protection_unavailable", timeout)).toBe(
+      "database_unavailable",
+    );
+    expect(
+      classifyPerpetualWakeFailure("market_data_unavailable", new TypeError("fetch failed")),
+    ).toBe("market_data_unavailable");
+    expect(
+      classifyPerpetualWakeFailure(
+        "protection_unavailable",
+        new Error("Final funding settlement unavailable"),
+      ),
+    ).toBe("protection_unavailable");
   });
 });

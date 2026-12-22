@@ -34,8 +34,10 @@ describe("bulk PAPER research discovery", () => {
     );
     const scan = await fetchOkxPaperPerpetualResearchScan({ now, fetchImpl });
     const research = suggestPaperPerpetualCryptoUniverse(scan, "aggressive", now);
-    expect(research.researchSymbols).toHaveLength(12);
-    expect(research.symbols).toHaveLength(8);
+    const expectedSymbols = symbols.map((base) => `${base}-USDT-SWAP`);
+    expect(research.researchSymbols).toHaveLength(expectedSymbols.length);
+    expect(new Set(research.researchSymbols)).toEqual(new Set(expectedSymbols));
+    expect(research.symbols).toEqual(research.researchSymbols);
     expect(research.researchSymbols).not.toContain("STOCK-USDT-SWAP");
     expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
