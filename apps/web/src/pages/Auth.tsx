@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { chatGptSessionHandoffNext } from "../lib/chatgpt-session-handoff";
 import { clearSpaceSelection } from "../lib/rpc";
+import { linkedPaperSignInDestination } from "../lib/use-linked-paper-journal";
 
 type AuthMode = "in" | "up" | "forgot";
 type PasswordResetCapabilities = { passwordReset: boolean; resetUrl: string | null };
@@ -111,7 +112,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       const signInDestination =
         requestedNext === "/integrations/setup"
           ? requestedNext
-          : (chatGptSessionHandoffNext(requestedNext) ?? "/app");
+          : (linkedPaperSignInDestination(requestedNext) ??
+            chatGptSessionHandoffNext(requestedNext) ??
+            "/app");
       navigate(mode === "up" ? "/onboarding" : signInDestination);
     } catch {
       setError(t`Could not reach the server`);

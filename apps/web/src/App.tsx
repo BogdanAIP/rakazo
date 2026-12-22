@@ -23,6 +23,10 @@ import {
   sessionRetryDelayMs,
   showSessionUnavailable,
 } from "./lib/session-gate";
+import {
+  linkedPaperModeEnabled,
+  linkedPaperSignInDestination,
+} from "./lib/use-linked-paper-journal";
 import { ChatGptSessionBridgePage } from "./pages/ChatGptSessionBridge";
 import { IntegrationSetupPage } from "./pages/IntegrationSetup";
 import { LocalSettingsPage } from "./pages/LocalSettings";
@@ -47,6 +51,12 @@ const ArtifactsPage = lazy(() =>
 const PaperJournalPage = lazy(() =>
   import("./pages/PaperJournal").then((module) => ({ default: module.PaperJournalPage })),
 );
+const LinkedPaperJournalPage = lazy(() =>
+  import("./pages/LinkedPaperJournal").then((module) => ({
+    default: module.LinkedPaperJournalPage,
+  })),
+);
+const ActivePaperJournalPage = linkedPaperModeEnabled ? LinkedPaperJournalPage : PaperJournalPage;
 
 export function App() {
   const loadRemoteImages = useSyncExternalStore(
@@ -67,7 +77,9 @@ function SessionApp() {
   const signInDestination =
     requestedNext === "/integrations/setup"
       ? requestedNext
-      : (chatGptSessionHandoffNext(requestedNext) ?? "/app");
+      : (linkedPaperSignInDestination(requestedNext) ??
+        chatGptSessionHandoffNext(requestedNext) ??
+        "/app");
   const session = authClient.useSession();
   const gate = sessionGate(session);
   const [holdingUnreachable, setHoldingUnreachable] = useState(false);
@@ -160,7 +172,16 @@ function SessionApp() {
           />
           <Route
             path="/app/paper-journal"
-            element={user ? <PaperJournalPage /> : <Navigate to="/sign-in" replace />}
+            element={
+              user ? (
+                <ActivePaperJournalPage />
+              ) : (
+                <Navigate
+                  to={linkedPaperModeEnabled ? "/sign-in?next=/app/paper-journal" : "/sign-in"}
+                  replace
+                />
+              )
+            }
           />
           <Route
             path="/app/artifacts"

@@ -397,10 +397,31 @@ Object.defineProperty(window, "localStorage", {
     : html.replace(/<script\b/i, `${shim}<script`);
 }
 
+export function linkedPaperProxyFor(
+  target: string | undefined,
+): Record<string, { target: string; changeOrigin: boolean }> {
+  if (!target) return {};
+  const url = new URL(target);
+  if (
+    url.protocol !== "http:" ||
+    !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname !== "/"
+  ) {
+    throw new Error("Linked PAPER target must be a loopback origin");
+  }
+  return { "/linked-paper/": { target: url.origin, changeOrigin: true } };
+}
+
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(import.meta.dirname, "../.."), "");
   const api = process.env.API_PROXY_TARGET ?? rootEnv.API_PROXY_TARGET ?? "http://127.0.0.1:3100";
   const previewHost = process.env.RAKAZO_HOST ?? rootEnv.RAKAZO_HOST ?? "localhost";
+  const linkedPaperUrl = process.env.RAKAZO_LINKED_PAPER_URL ?? rootEnv.RAKAZO_LINKED_PAPER_URL;
+  const linkedPaperProxy = linkedPaperProxyFor(linkedPaperUrl);
   const screenProxySecret = () =>
     resolveScreenProxySecret({
       ...process.env,
@@ -414,6 +435,7 @@ export default defineConfig(({ mode }) => {
     process.env.RAKAZO_DESKTOP_STACK_TOKEN ?? rootEnv.RAKAZO_DESKTOP_STACK_TOKEN ?? "";
   const imageTag = process.env.RAKAZO_IMAGE_TAG ?? rootEnv.RAKAZO_IMAGE_TAG ?? "edge";
   return {
+    define: { __RAKAZO_LINKED_PAPER__: Boolean(linkedPaperUrl) },
     plugins: [
       react(),
       babel({ plugins: ["@lingui/babel-plugin-lingui-macro"] }),
@@ -452,15 +474,17 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { target: api, changeOrigin: true },
         "/rpc": { target: api, changeOrigin: true },
+        ...linkedPaperProxy,
       },
     },
     preview: {
-      host: "0.0.0.0",
+      host: linkedPaperUrl ? "127.0.0.1" : "0.0.0.0",
       port: Number(process.env.WEB_PORT ?? 5173),
       allowedHosts: [previewHost],
       proxy: {
         "/api": { target: api, changeOrigin: true },
         "/rpc": { target: api, changeOrigin: true },
+        ...linkedPaperProxy,
       },
     },
   };

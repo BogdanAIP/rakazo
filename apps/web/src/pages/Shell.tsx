@@ -237,6 +237,7 @@ import {
   transcriptMovedDown,
 } from "../lib/transcript-scroll";
 import { speaker } from "../lib/tts";
+import { linkedPaperModeEnabled, useLinkedPaperJournal } from "../lib/use-linked-paper-journal";
 import { ActivityList } from "./ActivityList";
 import type { ContextMenuPosition } from "./BotContextMenu";
 import { CreateGroupForm, GroupSettings, memberName } from "./GroupPanel";
@@ -639,6 +640,7 @@ export function ShellPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
+  const linkedPaperJournal = useLinkedPaperJournal();
   const [keepComputerRecovery, setKeepComputerRecovery] = useState(false);
   const recoveryHoldTimer = useRef<number | undefined>(undefined);
   const showComputerRecoveryHint =
@@ -2953,16 +2955,18 @@ export function ShellPage() {
             name="sidebar-search"
           />
         </InputGroup>
-        <Button
-          variant="ghost"
-          className="mx-2.5 justify-start"
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            navigate("/app/paper-journal");
-          }}
-        >
-          Виртуальные счета · PAPER
-        </Button>
+        {!linkedPaperModeEnabled ? (
+          <Button
+            variant="ghost"
+            className="mx-2.5 justify-start"
+            onClick={() => {
+              setMobileSidebarOpen(false);
+              navigate("/app/paper-journal");
+            }}
+          >
+            Виртуальные счета · PAPER
+          </Button>
+        ) : null}
         <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
           {showSpaceSearch ? (
             <SpaceSearchResults
@@ -3423,6 +3427,21 @@ export function ShellPage() {
                 <FolderOpen className="text-muted-foreground" strokeWidth={1.75} />
                 <Trans>Artifacts</Trans>
               </Button>
+              {linkedPaperModeEnabled &&
+              (linkedPaperJournal === "ready" || bootstrapMe?.isDeploymentOwner === true) ? (
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start font-normal"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setMobileSidebarOpen(false);
+                    navigate("/app/paper-journal");
+                  }}
+                >
+                  <FolderOpen className="text-muted-foreground" strokeWidth={1.75} />
+                  Журнал PAPER
+                </Button>
+              ) : null}
               <Button
                 variant="ghost"
                 className="w-full justify-start font-normal"
