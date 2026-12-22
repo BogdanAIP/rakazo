@@ -237,7 +237,10 @@ export function PaperPerpetualControls({
     }
   }
   async function command(
-    action: Exclude<PaperPerpetualCommand["action"], "submit_external_proposal">,
+    action: Extract<
+      PaperPerpetualCommand["action"],
+      "start" | "resume" | "set_leverage" | "protect" | "pause" | "end" | "close_all"
+    >,
   ) {
     if (!status || pending) return;
     const base = { ledgerId, commandId: crypto.randomUUID(), expectedRevision: status.revision };
